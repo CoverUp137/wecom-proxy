@@ -1,7 +1,7 @@
 # wecom-proxy — 应用通知反代
 
 「应用通知」用的反代基础地址服务。
-零依赖 Node 实现，直接用 Node 或 PM2 运行，不用 Docker。
+零依赖 Node 实现，直接用 Node、PM2 或 systemd 运行，不用 Docker。
 
 原理：面板默认请求上游官方接口，
 填了反代地址后改请求本服务，本服务再转发给上游。
@@ -37,14 +37,34 @@ pm2 logs wecom-proxy
 # 改了 .env 后重启：pm2 restart wecom-proxy
 ```
 
+systemd 长期跑（不想装 PM2 时，包里 `wecom-proxy.service` 是现成模板）：
+
+```bash
+sudo mkdir -p /opt/wecom-proxy
+sudo cp -r . /opt/wecom-proxy/                 # 把这几个文件拷到固定目录
+sudo cp /opt/wecom-proxy/wecom-proxy.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wecom-proxy
+systemctl status wecom-proxy --no-pager        # 应显示 active (running)
+journalctl -u wecom-proxy -f                   # 日志，同样应有 loaded .env
+# 改了 .env 后：sudo systemctl restart wecom-proxy
+```
+
+service 里按实际情况改两处：`WorkingDirectory`（文件放哪）和
+`ExecStart` 里的 node 路径（`which node` 查，别想当然写 /usr/bin/node）。
+
+默认以 `User=nobody` 运行，所以 `/opt/wecom-proxy` 目录要让 nobody 能读
+（`sudo chmod 755 /opt/wecom-proxy`）；`.env` 保持 `600` 不影响，
+`EnvironmentFile` 是 systemd 以 root 读的。
+
+之前用 PM2 跑过的话先 `pm2 delete wecom-proxy` 再起 systemd，
+否则 9000 端口被占，日志里是 `EADDRINUSE`。
+
 启动日志应出现 `loaded .env` 和 `secret path: enabled`，
 没出现说明 `.env` 没读到或 `SECRET_PATH` 是空的，先别对外开放。
 
 也可以不用 `.env`，直接带环境变量启动（优先级高于 `.env`）：
 `SECRET_PATH=你的随机串 PORT=9000 node server.js`
-
-不想用 PM2 的话包里还有 `wecom-proxy.service`，用 systemd 托管，
-配置同样只读 `.env` 一份。
 
 ## 面板与应用后台怎么填
 
