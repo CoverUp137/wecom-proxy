@@ -1,0 +1,24 @@
+[Unit]
+Description=WeCom proxy for Qinglong/Daidai panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 改成你实际放 server.js 的目录
+WorkingDirectory=/opt/wecom-proxy
+# 配置只读这一份 .env，不要再在这里写 Environment=SECRET_PATH=...
+# 环境变量优先级高于 .env，两处都写会互相覆盖、面板填的随机串对不上。
+# systemd 以 root 读取 EnvironmentFile，所以 .env 可以 chmod 600，
+# 下面的 User=nobody 读不到文件本身也没关系。
+EnvironmentFile=/opt/wecom-proxy/.env
+# node 路径不对就先在服务器上跑 which node，把下面换成实际路径
+ExecStart=/usr/bin/node /opt/wecom-proxy/server.js
+Restart=always
+RestartSec=3
+User=nobody
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
